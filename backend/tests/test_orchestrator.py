@@ -68,6 +68,24 @@ async def test_ungrounded_claim_flagged_partial(session, monkeypatch):
     assert res.status == "partial_success"
 
 
+async def test_generic_email_no_claims_degrades_to_partial(session, monkeypatch):
+    # tools were fine nothing fabricated but the email made no specific claims
+    # that's a generic note we couldn't personalize -> honest partial not success
+    monkeypatch.setattr(orch, "validate_domain", lambda d: "example.com")
+
+    async def fake(domain, client=None):
+        return _result(
+            company={"organization": "Example", "_raw": {}},
+            evidence=["Example Domain. This domain is for use in examples."],
+            email=DraftedEmail(subject="Hi", body="We help teams like yours.", claims=[]),
+        )
+
+    monkeypatch.setattr(orch, "run_agent", fake)
+    res = await orch.run_pipeline("example.com", session)
+    assert res.status == "partial_success"
+    assert res.email is not None  # we still keep and show the generic email
+
+
 async def test_clean_run_success(session, monkeypatch):
     monkeypatch.setattr(orch, "validate_domain", lambda d: "stripe.com")
 

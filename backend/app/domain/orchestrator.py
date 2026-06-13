@@ -50,7 +50,10 @@ async def run_pipeline(raw_domain: str, session, client=None) -> RunResult:
         return RunResult(id=run.id, domain=domain, status="failed",
                          tool_calls=result.tool_calls, error=err)
 
-    if result.degraded or not gnd["grounded"]:
+    # success needs all three - tools held up, claims check out and the email
+    # actually said something specific. zero claims = generic note we couldn't
+    # personalize which per spec is an honest partial not a win.
+    if result.degraded or not gnd["grounded"] or not result.email.claims:
         status = RunStatus.partial_success
     else:
         status = RunStatus.success

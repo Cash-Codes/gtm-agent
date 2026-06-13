@@ -10,9 +10,9 @@ from app.store.models import Base
 async def session():
     """Fresh schema + a fresh session per test, on the real Postgres from docker.
 
-    NullPool + a per-test engine on purpose: pytest-asyncio gives each test its own
+    NullPool + a pertest engine on purpose - pytest-asyncio gives each test its own
     event loop, and a pooled asyncpg connection from a previous test's loop blows up
-    when reused. No pooling, dispose at the end, no stale connections.
+    when reused. No pooling, no stale connections.
     """
     engine = create_async_engine(settings.database_url, poolclass=NullPool)
     async with engine.begin() as conn:
@@ -21,4 +21,5 @@ async def session():
     maker = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
     async with maker() as s:
         yield s
-    await engine.dispose()
+    # NullPool keeps no idle connections, so there's nothing to dispose and
+    # calling dispose() here just races the closing loop ("event loop is closed")

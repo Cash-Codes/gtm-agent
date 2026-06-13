@@ -2,6 +2,7 @@
 .env
 .env.local
 .env.*.local
+.env.cloud.yaml
 
 # Python
 __pycache__/
@@ -22,3 +23,4 @@ frontend/.env.local
 # misc
 docs/
 
+.vercel

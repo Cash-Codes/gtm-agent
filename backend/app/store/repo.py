@@ -1,9 +1,14 @@
 from datetime import datetime, timezone
 
-from sqlalchemy import select
+from sqlalchemy import desc, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.store.models import Company, Email, Run, RunStatus
+
+
+async def list_runs(s: AsyncSession, limit: int = 25) -> list[Run]:
+    rows = await s.execute(select(Run).order_by(desc(Run.created_at)).limit(limit))
+    return list(rows.scalars().all())
 
 
 async def create_run(s: AsyncSession, domain: str, model_id: str, prompt_version: str) -> Run:

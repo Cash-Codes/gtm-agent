@@ -59,6 +59,35 @@ async def test_get_run_roundtrip(session):
     assert body["grounded"] is True
 
 
+async def test_list_runs_returns_metadata(session):
+    # two runs in, list should come back newest first with metadata
+    r1 = await repo.create_run(session, "stripe.com", "claude-sonnet-4-6", "v1")
+    await repo.finalize_run(session, r1, status=RunStatus.success, latency_ms=900,
+                            token_usage={"input": 100, "output": 50})
+    r2 = await repo.create_run(session, "bad!!", "claude-sonnet-4-6", "v1")
+    await repo.finalize_run(session, r2, status=RunStatus.failed, error="not a valid domain")
+
+    async def _yield():
+        yield session
+
+    app.dependency_overrides[get_session] = _yield
+    try:
+        async with await _client() as ac:
+            r = await ac.get("/runs")
+    finally:
+        app.dependency_overrides.clear()
+
+    assert r.status_code == 200
+    rows = r.json()
+    assert len(rows) == 2
+    domains = {row["domain"] for row in rows}
+    assert {"stripe.com", "bad!!"} == domains
+    stripe = next(row for row in rows if row["domain"] == "stripe.com")
+    assert stripe["model_id"] == "claude-sonnet-4-6"
+    assert stripe["latency_ms"] == 900
+    assert stripe["token_usage"]["input"] == 100
+
+
 async def test_get_missing_run_404(session):
     async def _yield():
         yield session

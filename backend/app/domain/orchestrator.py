@@ -28,9 +28,11 @@ async def run_pipeline(raw_domain: str, session, client=None) -> RunResult:
         domain = validate_domain(raw_domain)
     except DomainError as e:
         run = await repo.create_run(session, raw_domain, settings.anthropic_model, PROMPT_VERSION)
-        await repo.finalize_run(session, run, status=RunStatus.failed, error=str(e),
-                                latency_ms=int((time.monotonic() - t0) * 1000))
-        return RunResult(id=run.id, domain=raw_domain, status="failed", error=str(e))
+        lat = int((time.monotonic() - t0) * 1000)
+        await repo.finalize_run(session, run, status=RunStatus.failed, error=str(e), latency_ms=lat)
+        return RunResult(id=run.id, domain=raw_domain, status="failed", error=str(e),
+                         model_id=run.model_id, prompt_version=run.prompt_version,
+                         latency_ms=lat, created_at=run.created_at)
 
     run = await repo.create_run(session, domain, settings.anthropic_model, PROMPT_VERSION)
     result = await run_agent(domain, client=client)
@@ -48,7 +50,10 @@ async def run_pipeline(raw_domain: str, session, client=None) -> RunResult:
         await repo.finalize_run(session, run, status=RunStatus.failed, trace=trace,
                                 token_usage=result.token_usage, latency_ms=latency, error=err)
         return RunResult(id=run.id, domain=domain, status="failed",
-                         tool_calls=result.tool_calls, error=err)
+                         tool_calls=result.tool_calls, error=err,
+                         model_id=run.model_id, prompt_version=run.prompt_version,
+                         latency_ms=latency, token_usage=result.token_usage,
+                         created_at=run.created_at)
 
     # success needs all three - tools held up, claims check out and the email
     # actually said something specific. zero claims = generic note we couldn't
@@ -81,4 +86,7 @@ async def run_pipeline(raw_domain: str, session, client=None) -> RunResult:
         company=result.company, email=result.email,
         grounded=gnd["grounded"], groundedness_notes=gnd,
         tool_calls=result.tool_calls,
+        model_id=run.model_id, prompt_version=run.prompt_version,
+        latency_ms=latency, token_usage=result.token_usage,
+        created_at=run.created_at,
     )

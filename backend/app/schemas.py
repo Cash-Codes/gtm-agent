@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from pydantic import BaseModel, Field
 
 
@@ -37,3 +39,22 @@ class RunResult(BaseModel):
     tool_calls: list[ToolCall] = Field(default_factory=list)
     eval_scores: dict | None = None
     error: str | None = None
+    model_id: str | None = None
+    prompt_version: str | None = None
+    latency_ms: int | None = None
+    token_usage: dict | None = None
+    created_at: datetime | None = None
+
+
+class RunSummary(BaseModel):
+    """One row in the runs list."""
+
+    id: str
+    domain: str
+    status: str
+    model_id: str | None = None
+    prompt_version: str | None = None
+    latency_ms: int | None = None
+    token_usage: dict | None = None
+    error: str | None = None
+    created_at: datetime | None = None

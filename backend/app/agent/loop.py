@@ -50,14 +50,6 @@ class AgentResult:
     tool_failures: list[str] = field(default_factory=list)
 
 
-def _evidence_from(name: str, out: dict) -> list[str]:
-    # pull the human readable bits a claim might cite(per tool)
-    if name == "search_web":
-        return [r["snippet"] for r in out.get("results", []) if r.get("snippet")]
-    parts = [str(out[k]) for k in ("organization", "industry", "location", "size") if out.get(k)]
-    return [" ".join(parts)] if parts else []
-
-
 async def run_agent(domain: str, client=None) -> AgentResult:
     client = client or anthropic.AsyncAnthropic(api_key=settings.anthropic_api_key)
     messages = [{"role": "user", "content": f"Research and draft an email for: {domain}"}]
@@ -102,11 +94,13 @@ async def run_agent(domain: str, client=None) -> AgentResult:
                 out = await tool(**block.input)
                 ms = int((time.monotonic() - t0) * 1000)
                 tool_calls.append(ToolCall(name=block.name, args=block.input, ok=True, latency_ms=ms))
-                evidence += _evidence_from(block.name, out)
+                # the evidence corpus is exactly what the model saw so groundedness
+                # checks a claim against the literal tool output so nothing cherrypicked
+                content = json.dumps(out)[:4000]
+                evidence.append(content)
                 if block.name == "enrich_company":
                     company = out
-                results.append({"type": "tool_result", "tool_use_id": block.id,
-                                "content": json.dumps(out)[:4000]})
+                results.append({"type": "tool_result", "tool_use_id": block.id, "content": content})
             except ToolError as e:
                 ms = int((time.monotonic() - t0) * 1000)
                 degraded = True

@@ -1,14 +1,24 @@
 import pytest
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+from sqlalchemy.pool import NullPool
 
-from app.store.db import SessionLocal, engine
+from app.config import settings
 from app.store.models import Base
 
 
 @pytest.fixture
 async def session():
-    """Fresh schema per test, on the real Postgres from docker-compose."""
+    """Fresh schema + a fresh session per test, on the real Postgres from docker.
+
+    NullPool + a per-test engine on purpose: pytest-asyncio gives each test its own
+    event loop, and a pooled asyncpg connection from a previous test's loop blows up
+    when reused. No pooling, dispose at the end, no stale connections.
+    """
+    engine = create_async_engine(settings.database_url, poolclass=NullPool)
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.drop_all)
         await conn.run_sync(Base.metadata.create_all)
-    async with SessionLocal() as s:
+    maker = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
+    async with maker() as s:
         yield s
+    await engine.dispose()
